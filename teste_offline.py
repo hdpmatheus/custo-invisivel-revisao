@@ -1,0 +1,98 @@
+"""Teste sem internet: cria PRs simulados e confere rotulagem e métricas.
+    python teste_offline.py
+"""
+from metricas import calcular
+
+
+def pr(**kw):
+    base = {
+        "number": 1, "title": "Add feature", "body": "", "url": "https://github.com/x/y/pull/1",
+        "state": "MERGED", "isDraft": False,
+        "createdAt": "2025-08-01T10:00:00Z", "closedAt": "2025-08-03T10:00:00Z",
+        "mergedAt": "2025-08-03T10:00:00Z", "additions": 120, "deletions": 30, "changedFiles": 4,
+        "headRefName": "feature-x", "authorAssociation": "CONTRIBUTOR",
+        "author": {"login": "alice", "__typename": "User"}, "mergedBy": {"login": "bob"},
+        "assignees": {"nodes": []}, "labels": {"nodes": []},
+        "commits": {"totalCount": 1, "nodes": [
+            {"commit": {"committedDate": "2025-08-01T09:00:00Z", "message": "Add feature"}}]},
+        "reviews": {"totalCount": 0, "nodes": []},
+        "comments": {"totalCount": 0, "nodes": []},
+        "timelineItems": {"nodes": []},
+    }
+    base.update(kw)
+    return base
+
+
+def rev(login, state, quando, body="", n=0, tipo="User"):
+    return {"author": {"login": login, "__typename": tipo}, "state": state,
+            "submittedAt": quando, "body": body, "comments": {"totalCount": n}}
+
+
+def checar(nome, obtido, esperado):
+    ok = obtido == esperado
+    print(f"{'OK  ' if ok else 'FALHOU'} {nome}: {obtido!r}" + ("" if ok else f" (esperado {esperado!r})"))
+    return ok
+
+
+resultados = []
+
+# 1. PR do Copilot agent, aberto como rascunho, revisado por humano e por bot
+m = calcular("x/y", pr(
+    author={"login": "Copilot", "__typename": "Bot"}, headRefName="copilot/fix-123",
+    assignees={"nodes": [{"login": "alice"}]},
+    timelineItems={"nodes": [{"createdAt": "2025-08-01T12:00:00Z"}]},
+    reviews={"totalCount": 3, "nodes": [
+        rev("coderabbitai", "COMMENTED", "2025-08-01T12:05:00Z", "bot review", 5, "Bot"),
+        rev("alice", "COMMENTED", "2025-08-01T13:00:00Z", "eu acionei", 1),
+        rev("bob", "CHANGES_REQUESTED", "2025-08-01T14:00:00Z", "ajustar", 3),
+    ]},
+    commits={"totalCount": 2, "nodes": [
+        {"commit": {"committedDate": "2025-08-01T11:00:00Z", "message": "Initial plan"}},
+        {"commit": {"committedDate": "2025-08-02T09:00:00Z", "message": "Address review"}}]},
+))
+resultados += [
+    checar("copilot: grupo", m["grupo"], "ia_agente"),
+    checar("copilot: agente", m["agente"], "copilot"),
+    checar("copilot: alice (acionou) e bob contam; bot sai", m["revisores_distintos"], 2),
+    checar("copilot: comentários = (1+1) alice + (3+1) bob", m["comentarios_revisao"], 6),
+    checar("copilot: commits após 1a revisão", m["commits_apos_1a_revisao"], 1),
+    checar("copilot: relógio começa no ready_for_review", m["horas_ate_1a_revisao"], 1.0),
+    checar("copilot: revisão ativa até o merge", m["horas_revisao_ativa"], 45.0),
+    checar("copilot: período P3", m["periodo"], "P3"),
+]
+
+# 2. PR do Claude Code identificado pelo trailer do commit
+m = calcular("x/y", pr(commits={"totalCount": 1, "nodes": [{"commit": {
+    "committedDate": "2025-08-01T09:00:00Z",
+    "message": "Fix bug\n\nCo-Authored-By: Claude <noreply@anthropic.com>"}}]}))
+resultados += [checar("claude code via trailer", (m["grupo"], m["agente"]), ("ia_agente", "claude_code"))]
+
+# 3. Menção textual em 2023 vira candidato; tipo pelo título
+m = calcular("x/y", pr(title="Fix parser", body="I wrote this with ChatGPT's help",
+                       createdAt="2023-06-01T10:00:00Z", mergedAt=None,
+                       closedAt="2023-06-02T10:00:00Z"))
+resultados += [
+    checar("textual: grupo", m["grupo"], "ia_textual_candidato"),
+    checar("textual: período P1", m["periodo"], "P1"),
+    checar("textual: desfecho", m["desfecho"], "fechado_sem_merge"),
+    checar("textual: tipo", m["tipo"], "correcao"),
+]
+
+# 4. Dependabot é excluído
+m = calcular("x/y", pr(author={"login": "dependabot", "__typename": "Bot"},
+                       headRefName="dependabot/pip/requests-2.32"))
+resultados += [checar("dependabot excluído", m["grupo"], "excluido_bot")]
+
+# 5. PR humano sem revisão (auto-merge) e em janela de transição
+m = calcular("x/y", pr(createdAt="2025-05-25T10:00:00Z"))
+resultados += [
+    checar("humano: grupo", m["grupo"], "sem_ia"),
+    checar("humano: sem revisão externa", m["sem_revisao_externa"], True),
+    checar("humano: transição após P3", m["periodo"], "transicao"),
+]
+
+# 6. Antes do primeiro marco: sem período
+m = calcular("x/y", pr(createdAt="2023-01-10T10:00:00Z"))
+resultados += [checar("antes de P1: sem período", m["periodo"], None)]
+
+print(f"\n{sum(resultados)}/{len(resultados)} verificações passaram")

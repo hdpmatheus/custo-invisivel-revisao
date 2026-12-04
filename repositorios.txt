@@ -1,0 +1,27 @@
+# Um repositório por linha. Apaguem ou comentem (#) os que não servem.
+# Critérios: Python/TS, >= 40 PRs de agentes, >= 2 agentes, >= 1000 estrelas, agentes de 2025-06-30 até 2026-01-01
+microsoft/vscode                              # TypeScript, 183687 estrelas, 1649 PRs de agentes, 3 agentes
+n8n-io/n8n                                    # TypeScript, 183481 estrelas, 184 PRs de agentes, 4 agentes
+Significant-Gravitas/AutoGPT                  # Python, 183298 estrelas, 274 PRs de agentes, 4 agentes
+anomalyco/opencode                            # TypeScript, 141014 estrelas, 187 PRs de agentes, 4 agentes
+open-webui/open-webui                         # Python, 131177 estrelas, 68 PRs de agentes, 4 agentes
+microsoft/TypeScript                          # TypeScript, 108462 estrelas, 67 PRs de agentes, 2 agentes
+firecrawl/firecrawl                           # TypeScript, 106978 estrelas, 215 PRs de agentes, 4 agentes
+google-gemini/gemini-cli                      # TypeScript, 100829 estrelas, 61 PRs de agentes, 5 agentes
+supabase/supabase                             # TypeScript, 100644 estrelas, 49 PRs de agentes, 5 agentes
+pytorch/pytorch                               # Python, 99012 estrelas, 217 PRs de agentes, 3 agentes
+browser-use/browser-use                       # Python, 86994 estrelas, 212 PRs de agentes, 3 agentes
+modelcontextprotocol/servers                  # TypeScript, 83439 estrelas, 71 PRs de agentes, 3 agentes
+Stirling-Tools/Stirling-PDF                   # TypeScript, 76519 estrelas, 71 PRs de agentes, 2 agentes
+vllm-project/vllm                             # Python, 76105 estrelas, 357 PRs de agentes, 4 agentes
+apache/superset                               # TypeScript, 72334 estrelas, 264 PRs de agentes, 2 agentes
+unclecode/crawl4ai                            # Python, 63757 estrelas, 56 PRs de agentes, 4 agentes
+bytedance/deer-flow                           # Python, 60191 estrelas, 60 PRs de agentes, 3 agentes
+cline/cline                                   # TypeScript, 60132 estrelas, 100 PRs de agentes, 4 agentes
+microsoft/autogen                             # Python, 56942 estrelas, 62 PRs de agentes, 3 agentes
+mem0ai/mem0                                   # Python, 52587 estrelas, 61 PRs de agentes, 3 agentes
+crewAIInc/crewAI                              # Python, 48536 estrelas, 684 PRs de agentes, 5 agentes
+tldraw/tldraw                                 # TypeScript, 46292 estrelas, 56 PRs de agentes, 4 agentes
+twentyhq/twenty                               # TypeScript, 43804 estrelas, 76 PRs de agentes, 4 agentes
+getsentry/sentry                              # Python, 43542 estrelas, 322 PRs de agentes, 4 agentes
+CherryHQ/cherry-studio                        # TypeScript, 43238 estrelas, 174 PRs de agentes, 3 agentes

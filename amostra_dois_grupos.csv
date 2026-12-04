@@ -1,0 +1,21 @@
+pr_id,url,repositorio,data_criacao,grupo,agente,fonte,criterio_classificacao,par
+3787289941,https://github.com/mlflow/mlflow/pull/19785,mlflow/mlflow,2026-01-07,ia_identificada,Claude_Code,AIDev-pop,rótulo do AIDev: agente=Claude_Code,mlflow/mlflow#19785
+3879357074,https://github.com/mlflow/mlflow/pull/20485,mlflow/mlflow,2026-01-31,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",mlflow/mlflow#19785
+3841834211,https://github.com/mlflow/mlflow/pull/20220,mlflow/mlflow,2026-01-22,ia_identificada,Copilot,AIDev-pop,rótulo do AIDev: agente=Copilot,mlflow/mlflow#20220
+3877872864,https://github.com/mlflow/mlflow/pull/20478,mlflow/mlflow,2026-01-30,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",mlflow/mlflow#20220
+4179178407,https://github.com/mlflow/mlflow/pull/22201,mlflow/mlflow,2026-03-31,ia_identificada,Copilot,AIDev-pop,rótulo do AIDev: agente=Copilot,mlflow/mlflow#22201
+4183039073,https://github.com/mlflow/mlflow/pull/22215,mlflow/mlflow,2026-03-31,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",mlflow/mlflow#22201
+3306252818,https://github.com/mlflow/mlflow/pull/17145,mlflow/mlflow,2025-08-09,ia_identificada,Copilot,AIDev-pop,rótulo do AIDev: agente=Copilot,mlflow/mlflow#17145
+3369663299,https://github.com/mlflow/mlflow/pull/17491,mlflow/mlflow,2025-08-31,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",mlflow/mlflow#17145
+4149074809,https://github.com/mlflow/mlflow/pull/22080,mlflow/mlflow,2026-03-27,ia_identificada,Claude_Code,AIDev-pop,rótulo do AIDev: agente=Claude_Code,mlflow/mlflow#22080
+4182268750,https://github.com/mlflow/mlflow/pull/22213,mlflow/mlflow,2026-03-31,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",mlflow/mlflow#22080
+4137745908,https://github.com/PrefectHQ/prefect/pull/21281,PrefectHQ/prefect,2026-03-25,ia_identificada,Devin,AIDev-pop,rótulo do AIDev: agente=Devin,PrefectHQ/prefect#21281
+4183047265,https://github.com/PrefectHQ/prefect/pull/21380,PrefectHQ/prefect,2026-03-31,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",PrefectHQ/prefect#21281
+3533077073,https://github.com/PrefectHQ/prefect/pull/19229,PrefectHQ/prefect,2025-10-20,ia_identificada,Claude_Code,AIDev-pop,rótulo do AIDev: agente=Claude_Code,PrefectHQ/prefect#19229
+3575245733,https://github.com/PrefectHQ/prefect/pull/19315,PrefectHQ/prefect,2025-10-31,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",PrefectHQ/prefect#19229
+3745309361,https://github.com/PrefectHQ/prefect/pull/19880,PrefectHQ/prefect,2025-12-18,ia_identificada,Devin,AIDev-pop,rótulo do AIDev: agente=Devin,PrefectHQ/prefect#19880
+3771706610,https://github.com/PrefectHQ/prefect/pull/20054,PrefectHQ/prefect,2025-12-31,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",PrefectHQ/prefect#19880
+3593316847,https://github.com/PrefectHQ/prefect/pull/19362,PrefectHQ/prefect,2025-11-06,ia_identificada,Devin,AIDev-pop,rótulo do AIDev: agente=Devin,PrefectHQ/prefect#19362
+3668114091,https://github.com/PrefectHQ/prefect/pull/19561,PrefectHQ/prefect,2025-11-26,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",PrefectHQ/prefect#19362
+3847966343,https://github.com/PrefectHQ/prefect/pull/20370,PrefectHQ/prefect,2026-01-23,ia_identificada,Devin,AIDev-pop,rótulo do AIDev: agente=Devin,PrefectHQ/prefect#20370
+3871409572,https://github.com/PrefectHQ/prefect/pull/20468,PrefectHQ/prefect,2026-01-29,sem_ia_identificada,,API do GitHub (busca por repositório e mês),"fora do AIDev, autor humano, sem marcas de IA",PrefectHQ/prefect#20370

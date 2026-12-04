@@ -1,0 +1,6 @@
+modelo,n,coef_ia_ref,p_ia_ref,p_interacao
+Comentários de revisão (binomial negativa),232,0.262,0.6697,0.8335
+Commits após a 1ª revisão (binomial negativa),232,-0.365,0.6468,0.5719
+Horas de revisão ativa (OLS sobre log(1+horas)),232,1.339,0.1251,0.6315
+PR mesclado (logística),501,-1.409,0.0023,0.077
+PR com revisão externa (logística),501,-1.004,0.0147,0.5398
