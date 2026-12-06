@@ -5,17 +5,35 @@ from datetime import date
 
 DB_PATH = "dados.sqlite"
 
+
 # ---------------------------------------------------------------------------
-# 3.4 Períodos: marcos fixados ANTES da coleta. Confirmem as datas e as fontes.
-# PRs criados antes do primeiro marco ficam sem período (excluídos).
+# 3.4 Recorte temporal do artigo piloto
+# Datas em UTC. O início é incluído e o fim é exclusivo.
+#
+# Marco: lançamento do Claude Sonnet 4.5 em 29/09/2025.
+# O marco é uma referência temporal, não uma atribuição causal.
 # ---------------------------------------------------------------------------
-PERIODOS = [
-    ("P1", date(2023, 3, 14)),  # GPT-4                         [confirmar fonte]
-    ("P2", date(2024, 3, 12)),  # Devin anunciado               [confirmar fonte]
-    ("P3", date(2025, 5, 19)),  # agentes integrados ao GitHub  [confirmar fonte]
-    # ("P4", date(2026, M, D)), # A DEFINIR no protocolo
-]
-DIAS_TRANSICAO = 30  # janela excluída após cada marco
+
+MARCO_NOME = "Claude Sonnet 4.5"
+MARCO_DATA = date(2025, 9, 29)
+# Cada PR será observada durante 30 dias após sua criação (UTC).
+DIAS_OBSERVACAO = 30
+
+JANELAS = {
+    "antes": (
+        date(2025, 8, 28),
+        date(2025, 9, 25),
+    ),
+    "transicao": (
+        date(2025, 9, 25),
+        date(2025, 10, 6),
+    ),
+    "depois": (
+        date(2025, 10, 6),
+        date(2025, 11, 3),
+    ),
+}
+
 
 # ---------------------------------------------------------------------------
 # 3.3 Fase B: marcas de agentes. Conferir no piloto e contra as regras do AIDev.
@@ -52,10 +70,19 @@ TERMOS_TEXTUAIS = re.compile(
 
 # Bots de manutenção: PRs abertos por eles são excluídos, e seus comentários
 # não contam como revisão. Qualquer conta do tipo Bot também é tratada como bot.
+
 BOTS_EXTRAS = {
-    "dependabot", "renovate", "github-actions", "pre-commit-ci", "coderabbitai",
-    "codecov", "netlify", "vercel", "sonarcloud", "copilot-pull-request-reviewer",
+    "dependabot", "renovate", "github-actions",
+    "pre-commit-ci", "coderabbitai",
+    "codecov", "netlify", "vercel", "sonarcloud",
+    "copilot-pull-request-reviewer",
+    "cubic-dev-ai",
+    "qodo-code-review",
+    "qodo-merge",
+    "qodo-ai",
+    "pr-agent-pro",
 }
+
 
 # Tipo de mudança, pelo título (controle). A ordem importa: a primeira que casar vence.
 TIPOS = [

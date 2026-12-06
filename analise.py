@@ -213,11 +213,20 @@ def main():
     p.add_argument("--periodo", choices=["semestre", "trimestre", "marcos"], default="semestre")
     p.add_argument("--excluir", nargs="*", default=["pytorch/pytorch"],
                    help="repositórios a excluir (padrão: pytorch, que fecha PRs por bot em vez de mesclar)")
+    p.add_argument("--piloto", action="store_true",
+                   help="análise descritiva das PRs do piloto (30 dias)")
     args = p.parse_args()
+
     os.makedirs(PASTA, exist_ok=True)
     pd.set_option("display.width", 140)
 
+    if args.piloto:
+        from analise_piloto import executar
+        executar(args.entrada, PASTA)
+        return
+
     df, log = preparar(args)
+
     rev = df[df.revisado == 1]
     print("\n".join(log))
 

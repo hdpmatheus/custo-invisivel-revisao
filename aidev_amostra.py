@@ -15,8 +15,8 @@ import os
 import pandas as pd
 import requests
 
-BASE = "https://huggingface.co/datasets/hao-li/AIDev/resolve/main/"
-CACHE = "aidev_cache"
+BASE = "https://huggingface.co/datasets/hao-li/AIDev/resolve/v5/"
+CACHE = "aidev_cache/v5"
 SEMENTE = 42
 
 
