@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 
 import pandas as pd
 
-from config import DB_PATH, DIAS_TRANSICAO, PERIODOS, TIPOS
+from config import DB_PATH, DIAS_OBSERVACAO, JANELAS, TIPOS
 from rotulagem import eh_bot, login_de, rotular
 
 
@@ -24,17 +24,18 @@ def horas(a, b):
     return round((b - a).total_seconds() / 3600, 2) if a and b else None
 
 
+
 def periodo_de(criado):
-    """Último marco anterior à data; 'transicao' nos DIAS_TRANSICAO após cada marco."""
+    """Classifica a PR conforme a data de criação (UTC)."""
+
     d = criado.date()
-    atual = None
-    for nome, inicio in PERIODOS:
-        if d >= inicio:
-            atual = (nome, inicio)
-    if atual is None:
-        return None
-    nome, inicio = atual
-    return "transicao" if d < inicio + timedelta(days=DIAS_TRANSICAO) else nome
+
+    for nome, (inicio, fim) in JANELAS.items():
+        if inicio <= d < fim:
+            return nome
+
+    return None
+
 
 
 def tipo_de(titulo):
@@ -47,6 +48,7 @@ def tipo_de(titulo):
 def calcular(repo, pr):
     grupo, agente, evidencia = rotular(pr)
     criado = dt(pr["createdAt"])
+    limite_observacao = criado + timedelta(days=DIAS_OBSERVACAO)
     fim = dt(pr["mergedAt"]) or dt(pr["closedAt"])
 
     # Quem NÃO conta como revisor: só a conta que abriu o PR. Em PRs abertos por
@@ -60,6 +62,53 @@ def calcular(repo, pr):
     revisoes = [r for r in pr["reviews"]["nodes"]
                 if r["submittedAt"] and r["state"] != "PENDING" and humano_externo(r["author"])]
     revisoes.sort(key=lambda r: r["submittedAt"])
+
+
+    # Revisões humanas nos primeiros 30 dias após a criação.
+    # As métricas antigas continuam usando o histórico completo.
+    revisoes_piloto = [
+        r for r in revisoes
+        if criado <= dt(r["submittedAt"]) < limite_observacao
+    ]
+
+    # Verifica se todas as revisões foram retornadas pela API.
+    revisoes_incompletas = (
+        pr["reviews"]["totalCount"] > len(pr["reviews"]["nodes"])
+    )
+
+    # Número de revisões humanas dentro da janela.
+    numero_revisoes = (
+        None if revisoes_incompletas else len(revisoes_piloto)
+    )
+
+    # Mensagens gerais das revisões humanas.
+    mensagens_revisao = (
+        None if revisoes_incompletas
+        else sum(
+            bool((r["body"] or "").strip())
+            for r in revisoes_piloto
+        )
+    )
+
+    # Verifica se todos os comentários foram retornados.
+    comentarios_incompletos = revisoes_incompletas or any(
+        "nodes" not in r["comments"]
+        or r["comments"]["totalCount"] > len(r["comments"]["nodes"])
+        for r in revisoes_piloto
+    )
+
+    # Comentários no código criados dentro da janela de 30 dias.
+    comentarios_codigo = (
+        None if comentarios_incompletos
+        else sum(
+            1
+            for r in revisoes_piloto
+            for c in r["comments"]["nodes"]
+            if c and c.get("createdAt")
+            and criado <= dt(c["createdAt"]) < limite_observacao
+        )
+    )
+
 
     # O relógio começa quando o PR fica pronto para revisão (rascunhos de agentes)
     prontos = [dt(n["createdAt"]) for n in pr["timelineItems"]["nodes"] if n]
@@ -84,10 +133,31 @@ def calcular(repo, pr):
         "grupo": grupo, "agente": agente, "evidencia": evidencia,
         "desfecho": desfecho,
         "nunca_pronto": pr["isDraft"] and desfecho != "mesclado",
-        "sem_revisao_externa": not revisoes,
-        # métricas principais
-        "comentarios_revisao": comentarios,
+
+        "sem_revisao_externa": (
+            None if revisoes_incompletas else not revisoes
+        ),
+
+
+        # Indicadores do piloto: observação de 30 dias.
+        "dias_observacao": DIAS_OBSERVACAO,
+        "limite_observacao_utc": limite_observacao.isoformat(),
+        "revisoes_incompletas": revisoes_incompletas,
+        "comentarios_incompletos": comentarios_incompletos,
+        "revisoes_humanas": numero_revisoes,
+        "comentarios_codigo_humanos": comentarios_codigo,
+        "mensagens_revisao_humanas": mensagens_revisao,
+        "com_revisao_humana": (
+            None if revisoes_incompletas else bool(revisoes_piloto)
+        ),
+
+
+        # Indicadores anteriores, mantidos por compatibilidade
+        "comentarios_revisao": (
+            None if revisoes_incompletas else comentarios
+        ),
         "commits_apos_1a_revisao": commits_pos,
+
         "horas_revisao_ativa": horas(primeira, fim),
         # secundárias
         "horas_ate_1a_revisao": horas(inicio, primeira),

@@ -10,18 +10,25 @@ A evidência que disparou a regra é devolvida junto, para facilitar a validaç�
 from config import AGENTES_BRANCH, AGENTES_LOGIN, AGENTES_TEXTO, BOTS_EXTRAS, TERMOS_TEXTUAIS
 
 
+
 def login_de(ator):
-    if not ator:
+    if not ator or not ator.get("login"):
         return ""
+
     return ator["login"].lower().removesuffix("[bot]")
 
 
 def eh_bot(ator):
-    """Conta automatizada: tipo Bot na API, sufixo [bot] ou lista de bots conhecidos."""
-    if not ator:
-        return True  # conta apagada ("ghost"): tratamos como não humana
-    return (ator.get("__typename") == "Bot" or ator["login"].lower().endswith("[bot]")
-            or login_de(ator) in BOTS_EXTRAS)
+    """Identifica contas automatizadas ou sem login verificável."""
+    if not ator or not ator.get("login"):
+        return True
+
+    return (
+        ator.get("__typename") == "Bot"
+        or ator["login"].lower().endswith("[bot]")
+        or login_de(ator) in BOTS_EXTRAS
+    )
+
 
 
 def rotular(pr):

@@ -15,14 +15,25 @@ Uso (precisa do token: export GITHUB_TOKEN=...):
 Gera amostra_dois_grupos.csv e casos_duvidosos.csv.
 """
 import argparse
+import csv
 import os
+import random
 import time
+from datetime import date, timedelta
+from pathlib import Path
 
 import pandas as pd
 import requests
 
 from aidev_amostra import SEMENTE, carregar_prs
-from config import AGENTES_BRANCH, AGENTES_LOGIN, AGENTES_TEXTO, TERMOS_TEXTUAIS
+from config import (
+    AGENTES_BRANCH,
+    AGENTES_LOGIN,
+    AGENTES_TEXTO,
+    BOTS_EXTRAS,
+    JANELAS,
+    TERMOS_TEXTUAIS,
+)
 
 API = "https://api.github.com"
 SESSAO = requests.Session()
@@ -57,7 +68,61 @@ def get(caminho, **params):
 
 
 def eh_bot(usuario):
-    return usuario["type"] == "Bot" or usuario["login"].lower().endswith("[bot]")
+    """Exclui contas automatizadas e autores sem identificação verificável."""
+    if not usuario or not usuario.get("login"):
+        return True
+
+    login = usuario["login"].lower()
+
+    return (
+        usuario.get("type") == "Bot"
+        or login.endswith("[bot]")
+        or login.removesuffix("[bot]") in BOTS_EXTRAS
+    )
+
+
+def carregar_exclusoes_manuais():
+    """Carrega PRs não elegíveis ao grupo B após conferência manual."""
+    caminho = Path(__file__).with_name("exclusoes_manuais.csv")
+
+    if not caminho.is_file():
+        raise FileNotFoundError(
+            f"Crie {caminho.name} na pasta do projeto antes da coleta."
+        )
+
+    exclusoes = {}
+
+    with caminho.open(newline="", encoding="utf-8-sig") as arquivo:
+        leitor = csv.DictReader(arquivo)
+        colunas = {"url", "decisao", "motivo"}
+
+        if not leitor.fieldnames or not colunas.issubset(leitor.fieldnames):
+            raise ValueError(
+                f"{caminho.name} deve ter as colunas url,decisao,motivo"
+            )
+
+        for numero_linha, linha in enumerate(leitor, start=2):
+            url = (linha.get("url") or "").strip().rstrip("/").lower()
+            decisao = (linha.get("decisao") or "").strip().lower()
+            motivo = (linha.get("motivo") or "").strip()
+
+            if (not url.startswith("https://github.com/")
+                    or "/pull/" not in url
+                    or decisao not in {"inconclusiva", "excluir"}
+                    or not motivo):
+                raise ValueError(
+                    f"Registro inválido em {caminho.name}, linha {numero_linha}"
+                )
+
+            if url in exclusoes:
+                raise ValueError(
+                    f"URL duplicada em {caminho.name}, linha {numero_linha}"
+                )
+
+            exclusoes[url] = (decisao, motivo)
+
+    return exclusoes
+
 
 
 def marca_de_ia(repo, numero, pr_busca):
@@ -70,9 +135,32 @@ def marca_de_ia(repo, numero, pr_busca):
     for prefixo in AGENTES_BRANCH:
         if branch.startswith(prefixo):
             return f"branch de agente ({branch})"
-    commits = get(f"/repos/{repo}/pulls/{numero}/commits", per_page=100)
-    texto = (pr_busca.get("title") or "") + "\n" + (pr_busca.get("body") or "") + "\n" + \
-        "\n".join(c["commit"]["message"] for c in commits)
+    # O endpoint de commits da PR retorna, no máximo, 250 commits.
+    # Em PRs maiores, não é seguro concluir que não existem sinais de IA.
+    if detalhe.get("commits", 0) > 250:
+        return "verificação inconclusiva: mais de 250 commits"
+
+    mensagens = []
+
+    for pagina in (1, 2, 3):
+        commits = get(
+            f"/repos/{repo}/pulls/{numero}/commits",
+            per_page=100,
+            page=pagina,
+        )
+
+        mensagens.extend(c["commit"]["message"] for c in commits)
+
+        if len(commits) < 100:
+            break
+
+    texto = (
+        (pr_busca.get("title") or "")
+        + "\n"
+        + (pr_busca.get("body") or "")
+        + "\n"
+        + "\n".join(mensagens)
+    )
     for padrao, agente in AGENTES_TEXTO:
         if m := padrao.search(texto):
             return f"assinatura de agente ({m.group(0)})"
@@ -81,68 +169,277 @@ def marca_de_ia(repo, numero, pr_busca):
     return None
 
 
+
+def candidatos_no_intervalo(repo, inicio, fim, excluir):
+    """Busca todas as páginas no intervalo [inicio, fim), em datas UTC."""
+    ultimo = fim - timedelta(days=1)
+
+    q = (
+        f"repo:{repo} is:pr "
+        f"created:{inicio.isoformat()}..{ultimo.isoformat()}"
+    )
+
+    itens = []
+    pagina = 1
+    total = None
+
+    while True:
+        dados = get(
+            "/search/issues",
+            q=q,
+            per_page=100,
+            page=pagina,
+            sort="created",
+            order="asc",
+        )
+
+        if dados.get("incomplete_results") is not False:
+            raise RuntimeError(
+                f"Busca incompleta no GitHub: {repo}, {inicio} a {ultimo}"
+            )
+
+        if total is None:
+            total = int(dados["total_count"])
+
+            if total > 1000:
+                raise RuntimeError(
+                    f"Busca excede 1000 resultados em {repo} "
+                    f"({inicio} a {ultimo}). "
+                    "É necessário dividir o intervalo antes de coletar."
+                )
+
+        elif int(dados["total_count"]) != total:
+            raise RuntimeError(
+                "A contagem da busca mudou durante a paginação"
+            )
+
+        lote = dados["items"]
+        itens.extend(lote)
+
+        if len(itens) >= total:
+            break
+
+        if len(lote) != 100:
+            raise RuntimeError(
+                "Página incompleta antes do total anunciado pela API"
+            )
+
+        pagina += 1
+
+    if len(itens) != total or len({i["number"] for i in itens}) != total:
+        raise RuntimeError(
+            "Resultados ausentes ou repetidos durante a paginação"
+        )
+
+    return sorted(
+        [
+            i for i in itens
+            if i["number"] not in excluir
+            and not eh_bot(i.get("user"))
+            and inicio <= pd.to_datetime(
+                i["created_at"], utc=True
+            ).date() < fim
+        ],
+        key=lambda i: (i["created_at"], i["number"]),
+    )
+
+
+def candidatos_da_janela(repo, janela, excluir):
+    """Candidatos do período do piloto: 'antes' ou 'depois'."""
+    inicio, fim = JANELAS[janela]
+    return candidatos_no_intervalo(repo, inicio, fim, excluir)
+
+
 def candidatos_do_mes(repo, mes, excluir):
-    """PRs do repositório criados no mês, fora do AIDev e não abertos por bots."""
-    ano, m = mes.year, mes.month
-    fim = f"{ano + 1}-01-01" if m == 12 else f"{ano}-{m + 1:02d}-01"
-    q = f"repo:{repo} is:pr created:{ano}-{m:02d}-01..{fim}"
-    itens = get("/search/issues", q=q, per_page=100)["items"]
-    return [i for i in itens
-            if i["number"] not in excluir and not eh_bot(i["user"]) and i["created_at"] < fim]
+    """Compatibilidade com ampliar.py, que ainda usa meses."""
+    inicio = date(mes.year, mes.month, 1)
+    fim = date(
+        mes.year + (mes.month == 12),
+        mes.month % 12 + 1,
+        1,
+    )
+    return candidatos_no_intervalo(repo, inicio, fim, excluir)
+
+
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("repos", nargs="+", help="dono/nome de cada repositório")
-    p.add_argument("--n", type=int, default=5, help="pares por repositório")
+    p.add_argument(
+        "repos",
+        nargs="+",
+        help="dono/nome de cada repositório",
+    )
+    p.add_argument(
+        "--n",
+        type=int,
+        default=5,
+        help="máximo de pares por repositório e por janela",
+    )
     args = p.parse_args()
+
+    if args.n < 1:
+        p.error("--n deve ser pelo menos 1")
+
     if "Authorization" not in SESSAO.headers:
-        print("Aviso: sem GITHUB_TOKEN a API permite poucas requisições por hora.\n")
+        print(
+            "Aviso: sem GITHUB_TOKEN a API permite "
+            "poucas requisições por hora.\n"
+        )
+
+    exclusoes_manuais = carregar_exclusoes_manuais()
+    print(f"Exclusões manuais cadastradas: {len(exclusoes_manuais)}")
 
     prs = carregar_prs()
     linhas, duvidosos = [], []
+
     for repo in args.repos:
-        do_repo = prs[prs.repositorio.str.lower() == repo.lower()]
+        do_repo = prs[
+            prs.repositorio.str.lower() == repo.lower()
+        ]
+
         if do_repo.empty:
             print(f"{repo}: nenhum PR no AIDev-pop; pulando")
             continue
-        excluir = set(do_repo["number"])
-        usados, pares = set(), 0
-        print(f"{repo}: {len(do_repo)} PRs no AIDev")
-        for _, ia in do_repo.sample(frac=1, random_state=SEMENTE).iterrows():
-            if pares >= args.n:
-                break
-            mes = ia["created_at"]
-            for cand in candidatos_do_mes(repo, mes, excluir | usados):
-                usados.add(cand["number"])
-                criterio = marca_de_ia(repo, cand["number"], cand)
-                if criterio:
-                    duvidosos.append({"url": cand["html_url"], "repositorio": repo,
-                                      "data_criacao": cand["created_at"][:10],
-                                      "criterio": criterio})
-                    continue
-                par = f"{repo}#{ia['number']}"
-                linhas += [
-                    {"pr_id": ia["id"], "url": ia["html_url"], "repositorio": repo,
-                     "data_criacao": f"{mes:%Y-%m-%d}", "grupo": "ia_identificada",
-                     "agente": ia["agent"], "fonte": "AIDev-pop",
-                     "criterio_classificacao": f"rótulo do AIDev: agente={ia['agent']}", "par": par},
-                    {"pr_id": cand["id"], "url": cand["html_url"], "repositorio": repo,
-                     "data_criacao": cand["created_at"][:10], "grupo": "sem_ia_identificada",
-                     "agente": "", "fonte": "API do GitHub (busca por repositório e mês)",
-                     "criterio_classificacao": "fora do AIDev, autor humano, sem marcas de IA",
-                     "par": par},
-                ]
-                pares += 1
-                print(f"  par {pares}: {ia['html_url']}  <->  {cand['html_url']}")
-                break
-        if pares < args.n:
-            print(f"  só {pares} pares encontrados")
 
-    pd.DataFrame(linhas).to_csv("amostra_dois_grupos.csv", index=False)
-    pd.DataFrame(duvidosos).to_csv("casos_duvidosos.csv", index=False)
-    print(f"\n{len(linhas) // 2} pares -> amostra_dois_grupos.csv")
-    print(f"{len(duvidosos)} casos duvidosos -> casos_duvidosos.csv")
+        excluir = {int(n) for n in do_repo["number"]}
+        usados = set()
+
+        for janela in ("antes", "depois"):
+            inicio, fim = JANELAS[janela]
+            datas = do_repo["created_at"].dt.date
+
+            elegiveis = do_repo[
+                (datas >= inicio) & (datas < fim)
+            ]
+
+            if elegiveis.empty:
+                print(
+                    f"{repo} / {janela}: "
+                    "sem PRs com IA nessa janela"
+                )
+                continue
+
+
+            candidatos = candidatos_da_janela(repo, janela, excluir)
+
+            candidatos_validos = []
+
+            for cand in candidatos:
+                chave = cand["html_url"].rstrip("/").lower()
+
+                if chave in exclusoes_manuais:
+                    decisao, motivo = exclusoes_manuais[chave]
+
+                    duvidosos.append({
+                        "url": cand["html_url"],
+                        "repositorio": repo,
+                        "data_criacao": cand["created_at"][:10],
+                        "periodo": janela,
+                        "criterio": f"triagem manual ({decisao}): {motivo}",
+                    })
+                else:
+                    candidatos_validos.append(cand)
+
+            candidatos = candidatos_validos
+
+            random.Random(
+                f"{SEMENTE}|{repo.lower()}|{janela}"
+            ).shuffle(candidatos)
+
+
+            pares = 0
+
+            for _, ia in elegiveis.sample(
+                frac=1, random_state=SEMENTE
+            ).iterrows():
+
+                if pares >= args.n:
+                    break
+
+                for cand in candidatos:
+                    if cand["number"] in usados:
+                        continue
+
+                    usados.add(cand["number"])
+
+                    criterio = marca_de_ia(
+                        repo, cand["number"], cand
+                    )
+
+                    if criterio:
+                        duvidosos.append({
+                            "url": cand["html_url"],
+                            "repositorio": repo,
+                            "data_criacao": cand["created_at"][:10],
+                            "periodo": janela,
+                            "criterio": criterio,
+                        })
+                        continue
+
+                    par = f"{repo}#{ia['number']}"
+
+                    linhas += [
+                        {
+                            "pr_id": ia["id"],
+                            "url": ia["html_url"],
+                            "repositorio": repo,
+                            "data_criacao":
+                                f"{ia['created_at']:%Y-%m-%d}",
+                            "periodo": janela,
+                            "grupo": "ia_identificada",
+                            "agente": ia["agent"],
+                            "fonte": "AIDev-pop",
+                            "criterio_classificacao":
+                                f"rótulo do AIDev: agente={ia['agent']}",
+                            "par": par,
+                        },
+                        {
+                            "pr_id": cand["id"],
+                            "url": cand["html_url"],
+                            "repositorio": repo,
+                            "data_criacao": cand["created_at"][:10],
+                            "periodo": janela,
+                            "grupo": "sem_ia_identificada",
+                            "agente": "",
+                            "fonte":
+                                "API do GitHub (mesmo projeto e janela)",
+                            "criterio_classificacao":
+                                "fora do AIDev-pop, conta não bot, "
+                                "sem sinais encontrados",
+                            "par": par,
+                        },
+                    ]
+
+                    pares += 1
+
+                    print(
+                        f"  {repo} / {janela} / par {pares}: "
+                        f"{ia['html_url']} <-> {cand['html_url']}"
+                    )
+                    break
+
+            print(
+                f"{repo} / {janela}: "
+                f"{pares} pares encontrados"
+            )
+
+    pd.DataFrame(linhas).to_csv(
+        "amostra_piloto.csv", index=False
+    )
+    pd.DataFrame(
+        duvidosos,
+        columns=["url", "repositorio", "data_criacao", "periodo", "criterio"],
+    ).to_csv("casos_duvidosos_piloto.csv", index=False)
+
+    print(
+        f"\n{len(linhas) // 2} pares -> amostra_piloto.csv"
+    )
+    print(
+        f"{len(duvidosos)} casos duvidosos "
+        "-> casos_duvidosos_piloto.csv"
+    )
+
 
 
 if __name__ == "__main__":

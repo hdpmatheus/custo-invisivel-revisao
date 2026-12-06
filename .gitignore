@@ -5,3 +5,29 @@ __pycache__/
 aidev_cache/
 dados.sqlite
 *.zip
+
+# Ambiente virtual e arquivos temporários
+venv/
+*.pyc
+.pytest_cache/
+
+# Credenciais e configurações locais
+
+.env.*
+!.env.example
+
+# Bancos de dados locais
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+
+# Dados e resultados de pesquisa
+resultados/
+*.parquet
+*.csv
+*.log
+
+# Outros arquivos locais
+*.log

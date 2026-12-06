@@ -29,7 +29,8 @@ assignees(first: 5) { nodes { login } }
 labels(first: 20) { nodes { name } }
 commits(first: 100) { totalCount nodes { commit { committedDate message } } }
 reviews(first: 100) { totalCount nodes {
-    author { login __typename } state submittedAt body comments { totalCount } } }
+    author { login __typename } state submittedAt body
+    comments(first: 100) { totalCount nodes { createdAt } } } }
 comments(first: 100) { totalCount nodes { author { login __typename } createdAt } }
 timelineItems(first: 20, itemTypes: [READY_FOR_REVIEW_EVENT]) {
     nodes { ... on ReadyForReviewEvent { createdAt } } }
