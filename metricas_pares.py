@@ -220,7 +220,7 @@ def main():
 
             m = calcular(a.repositorio, pr)
 
-            if m["periodo"] != a.periodo:
+            if "periodo" in amostra.columns and m["periodo"] != a.periodo:
                 raise ValueError(
                     f"Período divergente: "
                     f"amostra={a.periodo}, "
